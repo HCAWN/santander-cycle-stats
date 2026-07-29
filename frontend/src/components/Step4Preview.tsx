@@ -5,6 +5,7 @@ import JourneyTimeHistogram from "./analytics/JourneyTimeHistogram";
 import TimePatternChart from "./analytics/TimePatternChart";
 import RidesOverTimeHistogram from "./analytics/RidesOverTimeHistogram";
 import StationsTable from "./analytics/StationsTable";
+import BikesTable from "./analytics/BikesTable";
 import RoutesTable, { type RouteStats } from "./analytics/RoutesTable";
 import RoutesMap from "./analytics/RoutesMap";
 import VisitedStationsMap from "./analytics/VisitedStationsMap";
@@ -123,6 +124,8 @@ export default function Step4Preview({ rides }: Step4PreviewProps) {
           <RoutesMap routes={selectedRoutesData} />
         </>
       )}
+
+      <BikesTable rides={rides} />
 
       <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-6 mt-8">
         <div className="flex items-start gap-3">

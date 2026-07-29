@@ -78,7 +78,7 @@
     return false;
   }
 
-  function transformRideDetail(rawDetail) {
+  function transformRideDetail(rawDetail, rideableName) {
     if (!rawDetail) return null;
 
     // Transform to analytics-ready format (removed redundant fields)
@@ -93,6 +93,7 @@
       price: rawDetail.price?.formatted || null,
       priceBreakdown: null,
       paymentMethod: null,
+      rideableName: rideableName || null,
     };
 
     // Flatten payment breakdown
@@ -121,10 +122,16 @@
     throw new Error("window.__rideSummaries is empty. Run Script A first.");
   }
 
-  // Get all unique ride IDs
+  // Get all unique ride IDs and bike names from summaries
   const rideIds = [
     ...new Set(window.__rideSummaries.map((r) => r.rideId).filter(Boolean)),
   ];
+  const rideableNameById = new Map();
+  for (const summary of window.__rideSummaries) {
+    if (summary.rideId && summary.rideableName) {
+      rideableNameById.set(summary.rideId, summary.rideableName);
+    }
+  }
   const totalRides = rideIds.length;
 
   // Initialize or get existing ride details cache
@@ -241,8 +248,15 @@
 
       const rideId = rideIds[i];
 
-      // Skip if already fetched
+      // Skip if already fetched (still backfill bike name from summaries)
       if (out[rideId] !== null && out[rideId] !== undefined) {
+        if (
+          typeof out[rideId] === "object" &&
+          !out[rideId].rideableName &&
+          rideableNameById.has(rideId)
+        ) {
+          out[rideId].rideableName = rideableNameById.get(rideId);
+        }
         skipped++;
         done++;
         if (skipped === 1 || skipped % 50 === 0) {
@@ -266,7 +280,10 @@
         out[rideId] = null; // mark as attempted
         done++;
       } else {
-        const transformed = transformRideDetail(details);
+        const transformed = transformRideDetail(
+          details,
+          rideableNameById.get(rideId)
+        );
         out[rideId] = transformed;
         transformedRides.push(transformed);
         fetched++;
@@ -323,7 +340,15 @@
 
     // Create analytics-ready array from all fetched rides
     const allRides = rideIds
-      .map((id) => out[id])
+      .map((id) => {
+        const ride = out[id];
+        if (!ride) return null;
+        // Ensure bike name is present even for older cached entries
+        if (!ride.rideableName && rideableNameById.has(id)) {
+          ride.rideableName = rideableNameById.get(id);
+        }
+        return ride;
+      })
       .filter((ride) => ride !== null && ride !== undefined);
 
     if (allRides.length > 0) {

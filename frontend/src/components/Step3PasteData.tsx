@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { z } from "zod";
 import { RidesArraySchema } from "../schemas/ride";
 import type { Ride } from "../types/ride";
@@ -81,18 +81,18 @@ export default function Step3PasteData({ onDataParsed }: Step3PasteDataProps) {
     setError(null);
   };
 
-  const validateAndParse = () => {
+  const processJsonText = (text: string) => {
     setError(null);
     setSuccess(false);
     setRideCount(null);
 
-    if (!jsonInput.trim()) {
-      setError("Please paste your JSON data");
+    if (!text.trim()) {
+      setError("Please paste your JSON data or upload a JSON file");
       return;
     }
 
     try {
-      const parsed = JSON.parse(jsonInput);
+      const parsed = JSON.parse(text);
 
       // Validate directly with Zod schema
       const validationResult = RidesArraySchema.safeParse(parsed);
@@ -133,6 +133,39 @@ export default function Step3PasteData({ onDataParsed }: Step3PasteDataProps) {
         );
       }
     }
+  };
+
+  const validateAndParse = () => {
+    processJsonText(jsonInput);
+  };
+
+  const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Allow re-selecting the same file later
+    e.target.value = "";
+    if (!file) return;
+
+    if (
+      file.type &&
+      file.type !== "application/json" &&
+      !file.name.toLowerCase().endsWith(".json")
+    ) {
+      setError("Please upload a .json file");
+      setSuccess(false);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === "string" ? reader.result : "";
+      setJsonInput(text);
+      processJsonText(text);
+    };
+    reader.onerror = () => {
+      setError("Failed to read the uploaded file");
+      setSuccess(false);
+    };
+    reader.readAsText(file);
   };
 
   return (
@@ -235,6 +268,22 @@ export default function Step3PasteData({ onDataParsed }: Step3PasteDataProps) {
           }}
           placeholder="Paste your JSON array here..."
           className="w-full h-64 px-4 py-3 border border-gray-300 rounded-lg font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Or upload a JSON file
+        </label>
+        <p className="text-sm text-gray-500 mb-2">
+          Use this if you saved the Script 2 output as a JSON file rather than
+          copying it from the console.
+        </p>
+        <input
+          type="file"
+          accept=".json,application/json"
+          onChange={handleFileUpload}
+          className="block w-full text-sm text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
         />
       </div>
 

@@ -20,6 +20,7 @@ export const RideSchema = z.object({
   price: z.string().nullable(),
   priceBreakdown: z.array(PriceBreakdownItemSchema).nullable(),
   paymentMethod: PaymentMethodSchema.nullable(),
+  rideableName: z.string().nullable(),
 });
 
 export const RidesArraySchema = z.array(RideSchema);
