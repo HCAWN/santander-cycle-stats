@@ -12,7 +12,7 @@ function calculateDistance(
   lat1: number,
   lon1: number,
   lat2: number,
-  lon2: number
+  lon2: number,
 ): number {
   const R = 6371; // Radius of the Earth in km
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -30,7 +30,7 @@ function calculateDistance(
 // Match station by name similarity (fuzzy matching) - same logic as StationsTable
 function findStationByName(
   address: string | null,
-  stations: Station[]
+  stations: Station[],
 ): Station | null {
   if (!address || stations.length === 0) return null;
 
@@ -62,7 +62,7 @@ function findStationByName(
   for (const station of stations) {
     const stationWords = station.name.toLowerCase().split(/[,\s]+/);
     const matchingWords = addressWords.filter((aw) =>
-      stationWords.some((sw) => sw.includes(aw) || aw.includes(sw))
+      stationWords.some((sw) => sw.includes(aw) || aw.includes(sw)),
     );
     if (matchingWords.length >= 2) {
       return station;
@@ -84,6 +84,15 @@ interface Stats {
   stationsVisited: number;
   totalStations: number;
   eBikeTrips: number;
+  mostRiddenBike: {
+    name: string;
+    count: number;
+  } | null;
+  repeatBikes: number;
+  longestBikeRelationship: {
+    name: string;
+    days: number;
+  } | null;
   favouriteStation: Station | null;
   maxVisits: number;
   longestRideDistanceKm: number | null;
@@ -114,12 +123,12 @@ export default function StatsCards({ rides }: StatsCardsProps) {
 
     // Calculate duration stats
     const ridesWithDuration = rides.filter(
-      (r) => r.startTimeMs !== null && r.endTimeMs !== null
+      (r) => r.startTimeMs !== null && r.endTimeMs !== null,
     );
 
     // Compute duration from startTimeMs and endTimeMs
     const durationsMs = ridesWithDuration.map(
-      (r) => (r.endTimeMs || 0) - (r.startTimeMs || 0)
+      (r) => (r.endTimeMs || 0) - (r.startTimeMs || 0),
     );
 
     const avgDurationMinutes =
@@ -127,7 +136,7 @@ export default function StatsCards({ rides }: StatsCardsProps) {
         ? Math.round(
             durationsMs.reduce((sum, d) => sum + d, 0) /
               durationsMs.length /
-              60000
+              60000,
           )
         : null;
 
@@ -152,7 +161,7 @@ export default function StatsCards({ rides }: StatsCardsProps) {
     const daysAgo = earliestRide
       ? Math.floor(
           (new Date().getTime() - earliestRide.getTime()) /
-            (1000 * 60 * 60 * 24)
+            (1000 * 60 * 60 * 24),
         )
       : null;
 
@@ -188,6 +197,38 @@ export default function StatsCards({ rides }: StatsCardsProps) {
     const stationsVisited = visitedStationIds.size;
     const totalStations = stations.length;
 
+    // Bike identity stats from rideableName
+    const bikeRideTimes = new Map<string, number[]>();
+    rides.forEach((ride) => {
+      if (!ride.rideableName || ride.startTimeMs === null) return;
+      const times = bikeRideTimes.get(ride.rideableName) || [];
+      times.push(ride.startTimeMs);
+      bikeRideTimes.set(ride.rideableName, times);
+    });
+
+    let mostRiddenBike: { name: string; count: number } | null = null;
+    let longestBikeRelationship: { name: string; days: number } | null = null;
+    let repeatBikes = 0;
+
+    bikeRideTimes.forEach((times, name) => {
+      if (!mostRiddenBike || times.length > mostRiddenBike.count) {
+        mostRiddenBike = { name, count: times.length };
+      }
+      if (times.length > 1) {
+        repeatBikes++;
+        const sorted = [...times].sort((a, b) => a - b);
+        const spanDays = Math.floor(
+          (sorted[sorted.length - 1] - sorted[0]) / (1000 * 60 * 60 * 24),
+        );
+        if (
+          !longestBikeRelationship ||
+          spanDays > longestBikeRelationship.days
+        ) {
+          longestBikeRelationship = { name, days: spanDays };
+        }
+      }
+    });
+
     // Calculate e-bike trips (check priceBreakdown for e-bike surcharge)
     const eBikeRides = rides.filter((ride) => {
       if (!ride.priceBreakdown) return false;
@@ -196,7 +237,7 @@ export default function StatsCards({ rides }: StatsCardsProps) {
           item.title &&
           (item.title.toLowerCase().includes("e-bike") ||
             item.title.toLowerCase().includes("ebike") ||
-            item.title.toLowerCase().includes("electric"))
+            item.title.toLowerCase().includes("electric")),
       );
     });
     const eBikeTrips = eBikeRides.length;
@@ -209,13 +250,13 @@ export default function StatsCards({ rides }: StatsCardsProps) {
       if (startStation) {
         stationVisitCounts.set(
           startStation.id,
-          (stationVisitCounts.get(startStation.id) || 0) + 1
+          (stationVisitCounts.get(startStation.id) || 0) + 1,
         );
       }
       if (endStation) {
         stationVisitCounts.set(
           endStation.id,
-          (stationVisitCounts.get(endStation.id) || 0) + 1
+          (stationVisitCounts.get(endStation.id) || 0) + 1,
         );
       }
     });
@@ -250,14 +291,14 @@ export default function StatsCards({ rides }: StatsCardsProps) {
           startStation.lat,
           startStation.long,
           endStation.lat,
-          endStation.long
+          endStation.long,
         );
         totalDistanceKm += distanceKm;
 
         let durationMinutes: number | null = null;
         if (ride.startTimeMs !== null && ride.endTimeMs !== null) {
           durationMinutes = Math.round(
-            (ride.endTimeMs - ride.startTimeMs) / 60000
+            (ride.endTimeMs - ride.startTimeMs) / 60000,
           );
         }
 
@@ -336,7 +377,7 @@ export default function StatsCards({ rides }: StatsCardsProps) {
         const prevDate = rideDates[i - 1];
         const currDate = rideDates[i];
         const daysDiff = Math.floor(
-          (currDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24)
+          (currDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24),
         );
 
         if (daysDiff === 1) {
@@ -406,6 +447,9 @@ export default function StatsCards({ rides }: StatsCardsProps) {
       stationsVisited,
       totalStations,
       eBikeTrips,
+      mostRiddenBike,
+      repeatBikes,
+      longestBikeRelationship,
       favouriteStation,
       maxVisits,
       longestRideDistanceKm,
@@ -430,6 +474,31 @@ export default function StatsCards({ rides }: StatsCardsProps) {
           </div>
           <div className="text-sm text-blue-700 mt-1">Total Rides</div>
         </div>
+
+        {stats.mostRiddenBike && (
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <div className="text-3xl font-bold text-yellow-900">
+              {stats.mostRiddenBike.count}
+            </div>
+            <div className="text-sm text-yellow-700 mt-1">
+              Most Rides on Same Bike
+            </div>
+            <div className="text-xs text-yellow-600 mt-1 line-clamp-2">
+              {stats.mostRiddenBike.name}
+            </div>
+          </div>
+        )}
+
+        {stats.repeatBikes > 0 && (
+          <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-4">
+            <div className="text-3xl font-bold text-zinc-900">
+              {stats.repeatBikes}
+            </div>
+            <div className="text-sm text-zinc-700 mt-1">
+              Bikes Ridden More Than Once
+            </div>
+          </div>
+        )}
 
         {stats.daysAgo !== null && (
           <div className="bg-teal-50 border border-teal-200 rounded-lg p-4">
@@ -594,7 +663,7 @@ export default function StatsCards({ rides }: StatsCardsProps) {
             <div className="text-xs text-fuchsia-600 mt-1">
               {new Date(
                 stats.busiestMonth.year,
-                stats.busiestMonth.month
+                stats.busiestMonth.month,
               ).toLocaleDateString("en-US", {
                 month: "long",
                 year: "numeric",
@@ -609,14 +678,14 @@ export default function StatsCards({ rides }: StatsCardsProps) {
               {stats.totalTimeCyclingMinutes < 60
                 ? `${stats.totalTimeCyclingMinutes} min`
                 : stats.totalTimeCyclingMinutes < 1440
-                ? `${Math.floor(stats.totalTimeCyclingMinutes / 60)} hr ${
-                    stats.totalTimeCyclingMinutes % 60
-                  } min`
-                : `${Math.floor(
-                    stats.totalTimeCyclingMinutes / 1440
-                  )} days ${Math.floor(
-                    (stats.totalTimeCyclingMinutes % 1440) / 60
-                  )} hr`}
+                  ? `${Math.floor(stats.totalTimeCyclingMinutes / 60)} hr ${
+                      stats.totalTimeCyclingMinutes % 60
+                    } min`
+                  : `${Math.floor(
+                      stats.totalTimeCyclingMinutes / 1440,
+                    )} days ${Math.floor(
+                      (stats.totalTimeCyclingMinutes % 1440) / 60,
+                    )} hr`}
             </div>
             <div className="text-sm text-lime-700 mt-1">Total Time Cycling</div>
           </div>
@@ -633,6 +702,21 @@ export default function StatsCards({ rides }: StatsCardsProps) {
             <div className="text-xs text-stone-600 mt-1">(days)</div>
           </div>
         )}
+
+        {stats.longestBikeRelationship &&
+          stats.longestBikeRelationship.days > 0 && (
+            <div className="bg-rose-50 border border-rose-200 rounded-lg p-4">
+              <div className="text-3xl font-bold text-rose-900">
+                {stats.longestBikeRelationship.days} days
+              </div>
+              <div className="text-sm text-rose-700 mt-1">
+                Longest Time Between First & Last Ride on Same Bike
+              </div>
+              <div className="text-xs text-rose-600 mt-1 line-clamp-2">
+                {stats.longestBikeRelationship.name}
+              </div>
+            </div>
+          )}
       </div>
 
       {stats.totalSpentRides > 0 && (
